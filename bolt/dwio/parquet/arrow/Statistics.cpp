@@ -492,11 +492,32 @@ class TypedComparatorImpl : virtual public TypedComparator<DType> {
 // This does not seem to be required for GetMinMaxSpaced().
 template <>
 std::pair<int32_t, int32_t>
+TypedComparatorImpl</*is_signed=*/true, Int32Type>::GetMinMax(
+    const int32_t* values,
+    int64_t length) {
+  DCHECK_GT(length, 0);
+#if defined(__ARM_FEATURE_SVE) && defined(__aarch64__)
+    return statistics_sve::MinMaxInt32Signed(values, length);
+#endif
+  int32_t min = std::numeric_limits<int32_t>::max();
+  int32_t max = std::numeric_limits<int32_t>::lowest();
+  for (int64_t i = 0; i < length; i++) {
+    const auto val = SafeLoad(values + i);
+    min = std::min(min, val);
+    max = std::max(max, val);
+  }
+  return {min, max};
+}
+
+template <>
+std::pair<int32_t, int32_t>
 TypedComparatorImpl</*is_signed=*/false, Int32Type>::GetMinMax(
     const int32_t* values,
     int64_t length) {
   DCHECK_GT(length, 0);
-
+#if defined(__ARM_FEATURE_SVE) && defined(__aarch64__)
+    return statistics_sve::MinMaxUInt32Packed(values, length);
+#endif
   const uint32_t* unsigned_values = reinterpret_cast<const uint32_t*>(values);
   uint32_t min = std::numeric_limits<uint32_t>::max();
   uint32_t max = std::numeric_limits<uint32_t>::lowest();
@@ -508,6 +529,47 @@ TypedComparatorImpl</*is_signed=*/false, Int32Type>::GetMinMax(
   }
 
   return {SafeCopy<int32_t>(min), SafeCopy<int32_t>(max)};
+}
+
+template <>
+std::pair<int64_t, int64_t>
+TypedComparatorImpl</*is_signed=*/true, Int64Type>::GetMinMax(
+    const int64_t* values,
+    int64_t length) {
+  DCHECK_GT(length, 0);
+#if defined(__ARM_FEATURE_SVE) && defined(__aarch64__)
+    return statistics_sve::MinMaxInt64Signed(values, length);
+#endif
+  int64_t min = std::numeric_limits<int64_t>::max();
+  int64_t max = std::numeric_limits<int64_t>::lowest();
+  for (int64_t i = 0; i < length; i++) {
+    const auto val = SafeLoad(values + i);
+    min = std::min(min, val);
+    max = std::max(max, val);
+  }
+  return {min, max};
+}
+
+template <>
+std::pair<int64_t, int64_t>
+TypedComparatorImpl</*is_signed=*/false, Int64Type>::GetMinMax(
+    const int64_t* values,
+    int64_t length) {
+  DCHECK_GT(length, 0);
+#if defined(__ARM_FEATURE_SVE) && defined(__aarch64__)
+    return statistics_sve::MinMaxUInt64Packed(values, length);
+#endif
+  const uint64_t* unsigned_values = reinterpret_cast<const uint64_t*>(values);
+  uint64_t min = std::numeric_limits<uint64_t>::max();
+  uint64_t max = std::numeric_limits<uint64_t>::lowest();
+
+  for (int64_t i = 0; i < length; i++) {
+    const auto val = unsigned_values[i];
+    min = std::min<uint64_t>(min, val);
+    max = std::max<uint64_t>(max, val);
+  }
+
+  return {SafeCopy<int64_t>(min), SafeCopy<int64_t>(max)};
 }
 
 template <bool is_signed, typename DType>
